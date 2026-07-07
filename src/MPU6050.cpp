@@ -2,39 +2,74 @@
 constexpr uint8_t PWR_MGMT_1 = 0x6B;
 constexpr uint8_t ACCEL_XOUT_H = 0x3B;
 constexpr uint8_t GYRO_XOUT_H = 0x43;
+constexpr uint8_t WHO_AM_I = 0x75;
 #include <math.h>
 
+MPU6050::MPU6050()
+    : gyroXOffset(0), gyroYOffset(0), gyroZOffset(0),
+      accelXOffset(0), accelYOffset(0), accelZOffset(0) 
+{}
 
-void MPU6050::writeRegister(uint8_t reg, uint8_t value)
+
+bool MPU6050::writeRegister(uint8_t reg, uint8_t value)
 {
-    Wire.beginTransmission(mpuAdres);
+    Wire.beginTransmission(mpuAddress);
     Wire.write(reg);
     Wire.write(value);
-    Wire.endTransmission();
+
+    return (Wire.endTransmission() == 0);
 }
 
-void MPU6050::readRegisters(uint8_t reg, uint8_t *buffer, uint8_t length)
+bool MPU6050::readRegisters(uint8_t reg, uint8_t *buffer, uint8_t length)
 {
-    Wire.beginTransmission(mpuAdres);
+    Wire.beginTransmission(mpuAddress);
     Wire.write(reg);
-    Wire.endTransmission(false);
-    Wire.requestFrom(mpuAdres, length);
+    if (Wire.endTransmission(false) != 0)
+    {
+        return false;
+    }
+
+
+    if (Wire.requestFrom(mpuAddress, length) != length)
+    {
+        return false;
+    }
 
     for (uint8_t i = 0; i < length; i++)
-{
-        if (Wire.available())
-        {
-            buffer[i] = Wire.read();
-        }
-}
+    {
+            if (Wire.available())
+            {
+                buffer[i] = Wire.read();
+            }
+    }
+    return true;
 }
 
-bool MPU6050::begin(uint8_t sda, uint8_t scl, uint8_t adres)
+bool MPU6050::readRegister(uint8_t reg, uint8_t &value)
 {
-    mpuAdres = adres;
+    return readRegisters(reg, &value, 1);
+}
+
+
+MPU6050Status MPU6050::begin(uint8_t sda, uint8_t scl, uint8_t address)
+{
+    mpuAddress = address;
     Wire.begin(sda, scl);
 
-    writeRegister(PWR_MGMT_1, 0x00);
+    if(!writeRegister(PWR_MGMT_1, 0x00))
+    {
+        return MPU6050Status::I2CError;
+    }
+
+    uint8_t whoAmI;
+    if (!readRegister(WHO_AM_I, whoAmI))
+    {
+        return MPU6050Status::I2CError;
+    }
+    if (whoAmI != 0x68)
+    {
+        return MPU6050Status::DeviceNotFound;
+    }
 
     delay(100);
     previousTime = micros();
@@ -46,7 +81,7 @@ bool MPU6050::begin(uint8_t sda, uint8_t scl, uint8_t adres)
     gyroRoll = roll;
     gyroPitch = pitch;
 
-    return true;
+    return MPU6050Status::OK;
 }
 
 void MPU6050::readAccel()
@@ -146,7 +181,7 @@ void MPU6050::calculatePitch()
 // }
 
 
-void MPU6050::update()
+MPU6050Status MPU6050::update()
 {
     unsigned long currentTime = micros();
 
@@ -168,6 +203,7 @@ void MPU6050::update()
 
     gyroRoll = 0.98f * gyroRoll + 0.02f * roll;
     gyroPitch = 0.98f * gyroPitch + 0.02f * pitch;
+    return MPU6050Status::OK;
 }
 
 int16_t MPU6050::getAccelX()

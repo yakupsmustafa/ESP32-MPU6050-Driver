@@ -4,18 +4,27 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+enum class MPU6050Status
+{
+    OK,
+    I2CError,
+    DeviceNotFound,
+};
+
+
 class MPU6050
 {
 public:
 
-    bool begin(uint8_t sdaPin, uint8_t sclPin, uint8_t address = 0x68);
+    MPU6050();
+    MPU6050Status begin(uint8_t sdaPin, uint8_t sclPin, uint8_t address = 0x68);
     void readAccel();
     void readGyro();
     void calibrateGyro();
     void calibrateAccel();
     void calculateRoll();
     void calculatePitch();
-    void update();
+    MPU6050Status update();
     // void readTemperature();
 
     int16_t getAccelX();
@@ -30,10 +39,10 @@ public:
 
 private:
 
-    void writeRegister(uint8_t reg, uint8_t value); 
-    uint8_t readRegister(uint8_t reg);
-    void readRegisters(uint8_t reg, uint8_t *buffer, uint8_t length);
-    uint8_t mpuAdres; // MPU6050 I2C adresi
+    bool writeRegister(uint8_t reg, uint8_t value);
+    bool readRegister(uint8_t reg, uint8_t &value);
+    bool readRegisters(uint8_t reg, uint8_t *buffer, uint8_t length);
+    uint8_t mpuAddress; // MPU6050 I2C adresi
 
     int16_t accelX;
     int16_t accelY;
